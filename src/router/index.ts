@@ -77,6 +77,8 @@ router.beforeEach(async (to, from, next) => {
   if (!auth.initialized.value && !auth.isLoading.value) {
     await auth.initialize()
   }
+  // При каждом переходе сбрасываем протухший токен, чтобы меню и роуты вели себя корректно.
+  auth.dropExpiredToken()
 
   if (to.meta?.requiresAuth && !auth.isAuthenticated.value) {
     next({

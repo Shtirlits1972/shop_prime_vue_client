@@ -38,6 +38,7 @@ const EMAIL_CLAIM_KEYS = [
   'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name',
 ]
 const ID_CLAIM_KEYS = ['id']
+const EXPIRATION_CLAIM_KEYS = ['exp', 'expiration', 'expires', 'expiresAt']
 
 const state = reactive<AuthState>({
   token: loadStoredToken(),
@@ -78,6 +79,12 @@ function normalizeBaseUrl(path: string) {
     return `${API_BASE_URL}/${path}`
   }
   return `${API_BASE_URL}${path}`
+}
+
+function clearAuthState() {
+  state.token = null
+  state.user = null
+  persistToken(null)
 }
 
 function decodeBase64Url(value: string): string {
@@ -167,15 +174,59 @@ function extractUserFromClaims(claims: ClaimRecord | null): AuthUser | null {
   }
 }
 
-function applyToken(token: string | null) {
-  state.token = token
-  persistToken(token)
-  if (token) {
-    const claims = decodeToken(token)
-    state.user = extractUserFromClaims(claims)
-  } else {
-    state.user = null
+function extractExpiration(claims: ClaimRecord | null): number | null {
+  if (!claims) {
+    return null
   }
+  for (const key of EXPIRATION_CLAIM_KEYS) {
+    const raw = claims[key]
+    const parsed = typeof raw === 'string' ? Number.parseInt(raw, 10) : Number(raw)
+    if (Number.isFinite(parsed)) {
+      // Если пришло значение в миллисекундах, приводим к секундам.
+      return parsed > 1_000_000_000_000 ? Math.floor(parsed / 1000) : parsed
+    }
+  }
+  return null
+}
+
+function isExpired(expiration: number | null): boolean {
+  // exp в JWT обычно указывается в секундах от эпохи Unix
+  if (expiration === null) {
+    return false
+  }
+  const now = Math.floor(Date.now() / 1000)
+  return expiration <= now
+}
+
+function isTokenExpired(token: string | null): boolean {
+  if (!token) {
+    return true
+  }
+  const claims = decodeToken(token)
+  if (!claims) {
+    return true
+  }
+  return isExpired(extractExpiration(claims))
+}
+
+function applyToken(token: string | null) {
+  if (!token || isTokenExpired(token)) {
+    clearAuthState()
+    return
+  }
+  const claims = decodeToken(token)
+  if (!claims) {
+    clearAuthState()
+    return
+  }
+  const user = extractUserFromClaims(claims)
+  if (!user) {
+    clearAuthState()
+    return
+  }
+  state.token = token
+  state.user = user
+  persistToken(token)
 }
 
 function buildHeaders(init?: HeadersInit): Headers {
@@ -322,16 +373,26 @@ export function useAuth() {
     state.loading = true
     state.error = null
     try {
-      if (state.token) {
-        const claims = decodeToken(state.token)
-        state.user = extractUserFromClaims(claims)
-      }
+      // На старте проверяем срок действия токена, чтобы не держать просроченную сессию.
+      applyToken(state.token)
     } catch (error) {
       state.error = error instanceof Error ? error.message : 'Не удалось загрузить пользователя'
     } finally {
       state.loading = false
       state.initialized = true
     }
+  }
+
+  function dropExpiredToken() {
+    // Явно вычищаем просроченный токен при каждом заходе/переходе.
+    if (!state.token) {
+      return false
+    }
+    if (isTokenExpired(state.token)) {
+      clearAuthState()
+      return true
+    }
+    return false
   }
 
   function clearError() {
@@ -352,6 +413,7 @@ export function useAuth() {
     register,
     logout,
     initialize,
+    dropExpiredToken,
     clearError,
   }
 }

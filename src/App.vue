@@ -8,7 +8,7 @@ const auth = useAuth()
 const loggingOut = ref(false)
 
 const isAuthenticated = computed(() => auth.isAuthenticated.value)
-const userName = computed(() => auth.userName.value || 'пользователь')
+const userName = computed(() => auth.userName.value || 'user')
 const isLoading = computed(() => auth.isLoading.value)
 const isAdmin = computed(() => auth.role.value === 'admin')
 
@@ -43,35 +43,19 @@ async function handleLogoutClick() {
         <RouterLink class="app__logo" to="/">Shop Vue</RouterLink>
       </div>
       <nav class="app__nav">
-        <RouterLink class="app__nav-link" to="/">Home</RouterLink>
-        <RouterLink class="app__nav-link" to="/about">About</RouterLink>
-        <RouterLink
-          v-if="isAuthenticated"
-          class="app__nav-link"
-          to="/categories"
-        >
-          Categories
+        <RouterLink class="app__nav-link" to="/">Домой</RouterLink>
+        <RouterLink class="app__nav-link" to="/about">О нас</RouterLink>
+        <RouterLink v-if="isAuthenticated" class="app__nav-link" to="/categories">
+          Категории
         </RouterLink>
-        <RouterLink
-          v-if="isAuthenticated"
-          class="app__nav-link"
-          to="/products"
-        >
-          Products
+        <RouterLink v-if="isAuthenticated" class="app__nav-link" to="/products">
+          Товары
         </RouterLink>
-        <RouterLink
-          v-if="isAuthenticated"
-          class="app__nav-link"
-          to="/orders"
-        >
-          Orders
+        <RouterLink v-if="isAuthenticated" class="app__nav-link" to="/orders">
+          Заказы
         </RouterLink>
-        <RouterLink
-          v-if="isAuthenticated && isAdmin"
-          class="app__nav-link"
-          to="/users"
-        >
-          Users
+        <RouterLink v-if="isAuthenticated && isAdmin" class="app__nav-link" to="/users">
+          Пользователи
         </RouterLink>
       </nav>
       <div class="app__auth">
@@ -79,22 +63,14 @@ async function handleLogoutClick() {
           <span class="app__greeting">
             Привет, {{ userName }}!
           </span>
-          <button
-            class="app__action app__action--secondary"
-            type="button"
-            :disabled="loggingOut || isLoading"
-            @click="handleLogoutClick"
-          >
+          <button class="app__action app__action--secondary" type="button" :disabled="loggingOut || isLoading"
+            @click="handleLogoutClick">
             {{ loggingOut ? 'Выходим...' : 'Выход' }}
           </button>
         </template>
         <template v-else>
-          <button
-            class="app__action app__action--primary"
-            type="button"
-            :disabled="isLoading"
-            @click="handleLoginClick"
-          >
+          <button class="app__action app__action--primary" type="button" :disabled="isLoading"
+            @click="handleLoginClick">
             Вход
           </button>
         </template>
